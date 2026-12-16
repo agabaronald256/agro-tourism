@@ -5,13 +5,19 @@ require dirname(__DIR__) . '/app/bootstrap.php';
 $lock = dirname(__DIR__) . '/app/install.lock';
 $error = '';
 $done = is_file($lock);
+$configuredDb = $GLOBALS['ata_config']['db_name'] !== '' && $GLOBALS['ata_config']['db_user'] !== '';
+if (!$done && $configuredDb) {
+    try {
+        $done = (int)db()->query('SELECT COUNT(*) FROM admins')->fetchColumn() > 0;
+    } catch (Throwable $ignored) {}
+}
 
 if (!$done && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     verify_csrf();
-    $host = trim((string)($_POST['db_host'] ?? '')) ?: '127.0.0.1';
-    $name = trim((string)($_POST['db_name'] ?? ''));
-    $user = trim((string)($_POST['db_user'] ?? ''));
-    $pass = (string)($_POST['db_pass'] ?? '');
+    $host = $configuredDb ? $GLOBALS['ata_config']['db_host'] : (trim((string)($_POST['db_host'] ?? '')) ?: '127.0.0.1');
+    $name = $configuredDb ? $GLOBALS['ata_config']['db_name'] : trim((string)($_POST['db_name'] ?? ''));
+    $user = $configuredDb ? $GLOBALS['ata_config']['db_user'] : trim((string)($_POST['db_user'] ?? ''));
+    $pass = $configuredDb ? $GLOBALS['ata_config']['db_pass'] : (string)($_POST['db_pass'] ?? '');
     $siteName = trim((string)($_POST['site_name'] ?? 'Agro-Tourism Association'));
     $adminEmail = strtolower(trim((string)($_POST['admin_email'] ?? '')));
     $adminPassword = (string)($_POST['admin_password'] ?? '');
@@ -41,10 +47,12 @@ if (!$done && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             foreach ($seed as $page) {
                 $p->execute([$page['title'],$page['slug'],$page['nav_label'],$page['summary'],$page['hero_title'],$page['hero_image'],$page['hero_alt'],$page['page_type'],json_encode($page['sections'],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),$page['is_published'],$page['show_in_nav'],$page['nav_order']]);
             }
-            $localConfig = ['db_host'=>$host,'db_name'=>$name,'db_user'=>$user,'db_pass'=>$pass,'site_title'=>$siteName];
-            $configCode = "<?php\ndeclare(strict_types=1);\nreturn " . var_export($localConfig, true) . ";\n";
-            file_put_contents(dirname(__DIR__) . '/app/config.local.php', $configCode, LOCK_EX);
-            @chmod(dirname(__DIR__) . '/app/config.local.php', 0640);
+            if (!$configuredDb) {
+                $localConfig = ['db_host'=>$host,'db_name'=>$name,'db_user'=>$user,'db_pass'=>$pass,'site_title'=>$siteName];
+                $configCode = "<?php\ndeclare(strict_types=1);\nreturn " . var_export($localConfig, true) . ";\n";
+                file_put_contents(dirname(__DIR__) . '/app/config.local.php', $configCode, LOCK_EX);
+                @chmod(dirname(__DIR__) . '/app/config.local.php', 0640);
+            }
             file_put_contents($lock, date(DATE_ATOM), LOCK_EX);
             @chmod($lock, 0640);
             $done = true;
@@ -55,4 +63,4 @@ if (!$done && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
 }
 ?>
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ATA site setup</title><link rel="stylesheet" href="/assets/admin.css"></head><body class="login-shell"><main class="login-card installer-card"><a class="login-logo" href="/"><img src="/assets/images/ata-logo.png" alt="Agro-Tourism Association"></a><?php if ($done): ?><span class="login-kicker">SETUP COMPLETE</span><h1>Your site is ready.</h1><p>Sign in to the custom ATA admin area to edit your pages and settings.</p><a class="admin-primary full-width installer-link" href="/admin/login">Go to admin sign in →</a><p class="install-footnote">For security, remove or rename this package’s installer file after setup.</p><?php else: ?><span class="login-kicker">ONE-TIME SETUP</span><h1>Set up your ATA website.</h1><p>Enter your hosting database details and create the first admin account.</p><?php if ($error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endif; ?><form method="post" action="/install.php"><input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>"><h2>Database</h2><label>Database host<input name="db_host" value="<?= e($_POST['db_host'] ?? '127.0.0.1') ?>" required></label><label>Database name<input name="db_name" value="<?= e($_POST['db_name'] ?? '') ?>" required></label><label>Database user<input name="db_user" value="<?= e($_POST['db_user'] ?? '') ?>" required></label><label>Database password<input type="password" name="db_pass" autocomplete="new-password"></label><h2>Site and admin</h2><label>Site name<input name="site_name" value="<?= e($_POST['site_name'] ?? 'Agro-Tourism Association') ?>" required></label><label>Admin email<input type="email" name="admin_email" value="<?= e($_POST['admin_email'] ?? '') ?>" required></label><label>Admin password<input type="password" name="admin_password" minlength="12" autocomplete="new-password" required><small>Use at least 12 characters. The password is stored as a one-way hash.</small></label><button class="admin-primary full-width" type="submit">Install custom site →</button></form><p class="install-footnote">The installer creates your database tables and initial editable pages. It does not contact or modify the old website.</p><?php endif; ?></main></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ATA site setup</title><link rel="stylesheet" href="/assets/admin.css"></head><body class="login-shell"><main class="login-card installer-card"><a class="login-logo" href="/"><img src="/assets/images/ata-logo.png" alt="Agro-Tourism Association"></a><?php if ($done): ?><span class="login-kicker">SETUP COMPLETE</span><h1>Your site is ready.</h1><p>Sign in to the custom ATA admin area to edit your pages and settings.</p><a class="admin-primary full-width installer-link" href="/admin/login">Go to admin sign in →</a><p class="install-footnote">The database already contains an administrator, so setup is locked.</p><?php else: ?><span class="login-kicker">ONE-TIME SETUP</span><h1>Set up your ATA website.</h1><p>Create the first administrator account to finish setup.</p><?php if ($error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endif; ?><form method="post" action="/install.php"><input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>"><?php if (!$configuredDb): ?><h2>Database</h2><label>Database host<input name="db_host" value="<?= e($_POST['db_host'] ?? '127.0.0.1') ?>" required></label><label>Database name<input name="db_name" value="<?= e($_POST['db_name'] ?? '') ?>" required></label><label>Database user<input name="db_user" value="<?= e($_POST['db_user'] ?? '') ?>" required></label><label>Database password<input type="password" name="db_pass" autocomplete="new-password"></label><?php else: ?><p class="install-footnote">Your hosting environment is providing the database connection.</p><?php endif; ?><h2>Site and admin</h2><label>Site name<input name="site_name" value="<?= e($_POST['site_name'] ?? 'Agro-Tourism Association') ?>" required></label><label>Admin email<input type="email" name="admin_email" value="<?= e($_POST['admin_email'] ?? '') ?>" required></label><label>Admin password<input type="password" name="admin_password" minlength="12" autocomplete="new-password" required><small>Use at least 12 characters. The password is stored as a one-way hash.</small></label><button class="admin-primary full-width" type="submit">Install custom site →</button></form><p class="install-footnote">The installer creates your database tables and initial editable pages. It does not contact or modify the old website.</p><?php endif; ?></main></body></html>

@@ -18,6 +18,17 @@ This is a custom PHP/MySQL site with its own page-management admin area. It is n
 - Apache/LiteSpeed with `mod_rewrite` and `.htaccess` enabled
 - HTTPS enabled for the live site
 
+## Coolify / Docker deployment
+
+The included `Dockerfile` runs the site with PHP 8.3 and Apache, enables URL rewriting, and installs PDO MySQL. In Coolify, choose the Dockerfile build pack and expose container port `80`. Add a MariaDB/MySQL service in the same environment and set these variables on the website app:
+
+- `ATA_DB_HOST` — database service hostname on the Coolify network
+- `ATA_DB_NAME` — database name
+- `ATA_DB_USER` — database user
+- `ATA_DB_PASS` — database password
+
+Keep the database service's data directory on persistent storage. Add persistent storage for `/var/www/html/public/uploads` so images uploaded from the admin area survive redeployments. After setting the database variables, open `/install.php` over HTTPS to create the first administrator and seed the pages. The installer detects an existing administrator after redeployments and locks itself.
+
 ## Install
 
 1. Create an empty MySQL database and a database user with permission to create tables.
@@ -27,7 +38,7 @@ This is a custom PHP/MySQL site with its own page-management admin area. It is n
 5. After setup completes, remove `public/install.php` from the server.
 6. Sign in at `https://your-domain.example/admin/login`.
 
-The site stores database credentials in `app/config.local.php`, outside the public route. Keep that file private and back it up securely.
+For traditional hosting, the site stores database credentials in `app/config.local.php`, outside the public route. For Coolify, supply credentials as private environment variables instead; these remain available when the app container is rebuilt.
 
 ## Manage pages
 
@@ -35,7 +46,7 @@ In the admin area, open **Pages** to create or edit pages. Each page has a title
 
 ## Contabo subdomain handoff
 
-The package is ready for a subdomain document root. Configure that domain to use PHP 8.1 or newer, an empty MySQL database, Apache with `mod_rewrite`, and HTTPS. Upload and extract the ZIP into the subdomain’s document root, open `/install.php`, and follow the setup form. Once installation is complete, remove `public/install.php` from the server. The site package does not include hosting credentials and has not been uploaded.
+The package supports either a PHP/Apache document root or Coolify with the included Dockerfile. For a subdomain, configure HTTPS, connect a persistent MySQL/MariaDB database, and then open `/install.php`. The installer creates the initial pages and admin account. The site package does not include hosting credentials.
 
 For launch, confirm all contact details, programme status, project results, fees and impact figures with ATA. The seeded content avoids carrying forward the contradictory totals found on the old site.
 
