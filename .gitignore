@@ -1,0 +1,4 @@
+app/config.local.php
+app/install.lock
+public/uploads/*
+!public/uploads/.htaccess

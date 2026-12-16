@@ -1,0 +1,7 @@
+Options -Indexes
+RewriteEngine On
+
+# Keep application source and database files outside public routes.
+RewriteRule ^(app|database|views)(/|$) - [F,L,NC]
+RewriteCond %{REQUEST_URI} !^/public/
+RewriteRule ^(.*)$ public/$1 [L]

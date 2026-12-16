@@ -1,0 +1,30 @@
+CREATE TABLE admins (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(190) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE pages (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(220) NOT NULL,
+  slug VARCHAR(220) NOT NULL UNIQUE,
+  nav_label VARCHAR(120) NOT NULL DEFAULT '',
+  summary VARCHAR(500) NOT NULL DEFAULT '',
+  hero_title VARCHAR(260) NOT NULL DEFAULT '',
+  hero_image VARCHAR(255) NOT NULL DEFAULT '',
+  hero_alt VARCHAR(255) NOT NULL DEFAULT '',
+  page_type VARCHAR(32) NOT NULL DEFAULT 'standard',
+  content_json LONGTEXT NOT NULL,
+  is_published TINYINT(1) NOT NULL DEFAULT 0,
+  show_in_nav TINYINT(1) NOT NULL DEFAULT 0,
+  nav_order INT NOT NULL DEFAULT 50,
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NOT NULL,
+  INDEX published_nav (is_published, show_in_nav, nav_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE settings (
+  setting_key VARCHAR(80) NOT NULL PRIMARY KEY,
+  setting_value TEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
