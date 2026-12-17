@@ -26,7 +26,7 @@ if ($isHome) {
   <meta name="theme-color" content="#f6f5ee">
   <meta name="description" content="<?= e($page['summary'] ?? '') ?>">
   <title><?= e($title) ?> | <?= e($brand) ?></title>
-  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/site.css?v=2">
 </head>
 <body class="<?= $isHome ? 'home-page' : 'inner-page' ?>">
   <div class="announcement"><div class="wrap announcement-inner"><span>Uganda-rooted work in agriculture, enterprise and tourism</span><div><a href="mailto:<?= e($email) ?>"><?= e($email) ?></a><span class="announcement-dot">·</span><a href="tel:<?= e(preg_replace('/[^+0-9]/', '', $phone)) ?>"><?= e($phone) ?></a></div></div></div>
