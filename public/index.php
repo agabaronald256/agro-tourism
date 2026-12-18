@@ -144,6 +144,107 @@ try {
         flash('Page deleted.'); redirect('/admin/pages');
     }
 
+    if ($path === 'admin/homepage-images') {
+        require_admin();
+        $home = db()->query("SELECT * FROM pages WHERE slug='home' LIMIT 1")->fetch();
+        $programs = db()->query("SELECT * FROM pages WHERE slug='programs' LIMIT 1")->fetch();
+        $featured = db()->query("SELECT * FROM pages WHERE slug='projects/ecoprosperity' LIMIT 1")->fetch();
+        $stories = db()->query("SELECT id,title,slug,hero_image,hero_alt FROM pages WHERE is_published=1 AND page_type='project' AND slug<>'projects/ecoprosperity' ORDER BY nav_order ASC LIMIT 3")->fetchAll();
+
+        if (!$home || !$programs || !$featured) {
+            throw new RuntimeException('Homepage content is incomplete. Check the Home, Our Programmes, and EcoProsperity pages.');
+        }
+
+        if ($method === 'POST') {
+            verify_csrf();
+            $pdo = db();
+            $pdo->beginTransaction();
+            try {
+                $storeSetting = $pdo->prepare('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)');
+                $uploadIndexed = static function (array $files, int|string $key): array {
+                    return [
+                        'name' => $files['name'][$key] ?? '',
+                        'type' => $files['type'][$key] ?? '',
+                        'tmp_name' => $files['tmp_name'][$key] ?? '',
+                        'error' => $files['error'][$key] ?? UPLOAD_ERR_NO_FILE,
+                        'size' => $files['size'][$key] ?? 0,
+                    ];
+                };
+
+                $heroImage = safe_image_path((string)($_POST['home_hero_path'] ?? $home['hero_image']));
+                $newHero = upload_image($_FILES['home_hero_upload'] ?? []);
+                if ($newHero !== '') $heroImage = $newHero;
+                $heroAlt = trim((string)($_POST['home_hero_alt'] ?? $home['hero_alt']));
+                $pdo->prepare('UPDATE pages SET hero_image=?,hero_alt=?,updated_at=NOW() WHERE id=?')->execute([$heroImage,$heroAlt,$home['id']]);
+
+                $introImage = safe_image_path((string)($_POST['home_intro_path'] ?? site_setting('home_intro_image', 'assets/images/farmer-community-group.jpg')));
+                $newIntro = upload_image($_FILES['home_intro_upload'] ?? []);
+                if ($newIntro !== '') $introImage = $newIntro;
+                $storeSetting->execute(['home_intro_image', $introImage]);
+                $storeSetting->execute(['home_intro_alt', trim((string)($_POST['home_intro_alt'] ?? site_setting('home_intro_alt', 'Farmers and community members meeting beneath the trees')))]);
+
+                $programSections = page_sections($programs);
+                foreach ($programSections as $index => &$section) {
+                    $section['image'] = safe_image_path((string)($_POST['program_image_path'][$index] ?? ($section['image'] ?? '')));
+                    $newImage = upload_image($uploadIndexed($_FILES['program_image_upload'] ?? [], $index));
+                    if ($newImage !== '') $section['image'] = $newImage;
+                    $section['alt'] = trim((string)($_POST['program_image_alt'][$index] ?? ($section['alt'] ?? '')));
+                }
+                unset($section);
+                $pdo->prepare('UPDATE pages SET content_json=?,updated_at=NOW() WHERE id=?')->execute([json_encode($programSections, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),$programs['id']]);
+
+                $featuredImage = safe_image_path((string)($_POST['featured_image_path'] ?? $featured['hero_image']));
+                $newFeatured = upload_image($_FILES['featured_image_upload'] ?? []);
+                if ($newFeatured !== '') $featuredImage = $newFeatured;
+                $featuredAlt = trim((string)($_POST['featured_image_alt'] ?? $featured['hero_alt']));
+                $pdo->prepare('UPDATE pages SET hero_image=?,hero_alt=?,updated_at=NOW() WHERE id=?')->execute([$featuredImage,$featuredAlt,$featured['id']]);
+
+                foreach ($stories as $story) {
+                    $id = (int)$story['id'];
+                    $image = safe_image_path((string)($_POST['story_image_path'][$id] ?? $story['hero_image']));
+                    $newImage = upload_image($uploadIndexed($_FILES['story_image_upload'] ?? [], $id));
+                    if ($newImage !== '') $image = $newImage;
+                    $alt = trim((string)($_POST['story_image_alt'][$id] ?? $story['hero_alt']));
+                    $pdo->prepare('UPDATE pages SET hero_image=?,hero_alt=?,updated_at=NOW() WHERE id=?')->execute([$image,$alt,$id]);
+                }
+
+                $partnerFiles = [
+                    'home_partner_goal' => 'partner_goal_upload',
+                    'home_partner_pelum' => 'partner_pelum_upload',
+                    'home_partner_utb' => 'partner_utb_upload',
+                ];
+                $partnerDefaults = [
+                    'home_partner_goal' => 'assets/images/partner-goal.jpg',
+                    'home_partner_pelum' => 'assets/images/partner-pelum.jpg',
+                    'home_partner_utb' => 'assets/images/partner-utb.png',
+                ];
+                foreach ($partnerFiles as $settingKey => $fileKey) {
+                    $image = safe_image_path((string)($_POST[$settingKey . '_path'] ?? site_setting($settingKey, $partnerDefaults[$settingKey])));
+                    $newImage = upload_image($_FILES[$fileKey] ?? []);
+                    if ($newImage !== '') $image = $newImage;
+                    $storeSetting->execute([$settingKey, $image]);
+                }
+
+                $pdo->commit();
+                flash('Homepage images saved.');
+                redirect('/admin/homepage-images');
+            } catch (Throwable $exception) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                error_log('ATA homepage image save error: ' . $exception->getMessage());
+                $message = $exception instanceof RuntimeException && !($exception instanceof PDOException)
+                    ? $exception->getMessage()
+                    : 'We could not save the homepage images. Please try again.';
+                flash($message, 'error');
+                redirect('/admin/homepage-images');
+            }
+        }
+
+        $settings = [];
+        foreach (db()->query('SELECT setting_key,setting_value FROM settings') as $row) $settings[$row['setting_key']] = $row['setting_value'];
+        admin_render('homepage-images', ['title'=>'Homepage images','active'=>'homepage-images','home'=>$home,'programs'=>$programs,'programSections'=>page_sections($programs),'featured'=>$featured,'stories'=>$stories,'settings'=>$settings]);
+        exit;
+    }
+
     if ($path === 'admin/settings') {
         require_admin();
         if ($method === 'POST') {
