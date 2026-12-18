@@ -113,7 +113,57 @@ try {
                         if ($newImage !== '') $image = $newImage;
                     }
                     $link = trim((string)($links[$i] ?? ''), '/');
-                    if ($heading !== '' || $body !== '' || $image !== '') $sections[] = ['heading'=>$heading,'body'=>$body,'image'=>$image,'alt'=>trim((string)($alts[$i] ?? '')),'link'=>$link];
+                    if ($heading !== '' || $body !== '' || $image !== '') $sections[] = [
+                        'heading'=>$heading,
+                        'body'=>$body,
+                        'image'=>$image,
+                        'alt'=>trim((string)($alts[$i] ?? '')),
+                        'link'=>$link,
+                        'image_width'=>max(40, min(2400, (int)($_POST['section_image_width'][$i] ?? 900))),
+                        'image_height'=>max(20, min(1600, (int)($_POST['section_image_height'][$i] ?? 380))),
+                    ];
+                }
+                $contentBeforeSave = $id ? page_sections($page) : [];
+                $imageSettings = ['type'=>'image_settings',
+                        'hero_width'=>max(40, min(2400, (int)($_POST['hero_image_width'] ?? 2400))),
+                        'hero_height'=>max(20, min(1600, (int)($_POST['hero_image_height'] ?? 1000))),
+                ];
+                $sections[] = $imageSettings;
+                if ($slug === 'home') {
+                    $currentHomeIntro = [];
+                    foreach ($contentBeforeSave as $item) if (($item['type'] ?? '') === 'home_intro') { $currentHomeIntro = $item; break; }
+                    $introImage = safe_image_path((string)($_POST['home_intro_image'] ?? ($currentHomeIntro['image'] ?? site_setting('home_intro_image', 'assets/images/farmer-community-group.jpg'))));
+                    $introUpload = upload_image($_FILES['home_intro_upload'] ?? []);
+                    if ($introUpload !== '') $introImage = $introUpload;
+                    $sections[] = ['type'=>'home_intro','image'=>$introImage,'alt'=>trim((string)($_POST['home_intro_alt'] ?? ($currentHomeIntro['alt'] ?? site_setting('home_intro_alt', 'Farmers and community members meeting beneath the trees')))),
+                        'image_width'=>max(40, min(2400, (int)($_POST['home_intro_width'] ?? ($currentHomeIntro['image_width'] ?? 700)))),
+                        'image_height'=>max(20, min(1600, (int)($_POST['home_intro_height'] ?? ($currentHomeIntro['image_height'] ?? 450)))),
+                    ];
+                    $sections[] = ['type'=>'partner_logos_managed'];
+
+                    $currentPartners = array_values(array_filter($contentBeforeSave, fn($item) => ($item['type'] ?? '') === 'partner_logo'));
+                    if (!$currentPartners) {
+                        foreach ([['GOAL','home_partner_goal','assets/images/partner-goal.jpg'],['PELUM Uganda','home_partner_pelum','assets/images/partner-pelum.jpg'],['Uganda Tourism Board','home_partner_utb','assets/images/partner-utb.png']] as $partnerIndex => [$partnerName,$settingKey,$defaultImage]) {
+                            $currentPartners[] = ['name'=>$partnerName,'image'=>site_setting($settingKey,$defaultImage),'alt'=>$partnerName . ' logo','image_width'=>(int)site_setting($settingKey . '_width','240'),'image_height'=>(int)site_setting($settingKey . '_height','100')];
+                        }
+                    }
+                    $partnerNames = $_POST['partner_name'] ?? [];
+                    $partnerImages = $_POST['partner_image'] ?? [];
+                    foreach ($partnerNames as $i => $partnerName) {
+                        $partnerName = trim((string)$partnerName);
+                        $partnerImage = safe_image_path((string)($partnerImages[$i] ?? ($currentPartners[$i]['image'] ?? '')));
+                        $upload = $_FILES['partner_image_upload'] ?? [];
+                        if (isset($upload['error'][$i]) && $upload['error'][$i] !== UPLOAD_ERR_NO_FILE) {
+                            $uploadedImage = upload_image(['error'=>$upload['error'][$i],'size'=>$upload['size'][$i],'tmp_name'=>$upload['tmp_name'][$i]]);
+                            if ($uploadedImage !== '') $partnerImage = $uploadedImage;
+                        }
+                        if ($partnerName === '' && $partnerImage === '') continue;
+                        $sections[] = ['type'=>'partner_logo','name'=>$partnerName,'image'=>$partnerImage,
+                            'alt'=>trim((string)(($_POST['partner_alt'][$i] ?? '') ?: ($partnerName . ' logo'))),
+                            'image_width'=>max(40, min(480, (int)($_POST['partner_image_width'][$i] ?? ($currentPartners[$i]['image_width'] ?? 240)))),
+                            'image_height'=>max(20, min(240, (int)($_POST['partner_image_height'][$i] ?? ($currentPartners[$i]['image_height'] ?? 100)))),
+                        ];
+                    }
                 }
                 $values = [$title,$slug,trim((string)($_POST['nav_label'] ?? '')) ?: $title,trim((string)($_POST['summary'] ?? '')),trim((string)($_POST['hero_title'] ?? '')),$heroImage,trim((string)($_POST['hero_alt'] ?? '')),in_array($_POST['page_type'] ?? 'standard',['standard','program','project','home'],true) ? $_POST['page_type'] : 'standard',json_encode($sections, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),isset($_POST['is_published']) ? 1 : 0,isset($_POST['show_in_nav']) ? 1 : 0,max(0,(int)($_POST['nav_order'] ?? 50))];
                 if ($id) {
@@ -131,10 +181,23 @@ try {
                 $error = $exception instanceof PDOException && str_contains($exception->getMessage(), 'Duplicate') ? 'That URL slug is already in use.' : $exception->getMessage();
                 $page = array_merge($page, $_POST);
                 $page['id'] = $id;
-                $page['content_json'] = json_encode(array_map(fn($i) => ['heading'=>$_POST['section_heading'][$i] ?? '', 'body'=>$_POST['section_body'][$i] ?? '', 'image'=>$_POST['section_image'][$i] ?? '', 'alt'=>$_POST['section_alt'][$i] ?? '', 'link'=>$_POST['section_link'][$i] ?? ''], array_keys($_POST['section_heading'] ?? [])));
+                $page['content_json'] = json_encode(array_map(fn($i) => ['heading'=>$_POST['section_heading'][$i] ?? '', 'body'=>$_POST['section_body'][$i] ?? '', 'image'=>$_POST['section_image'][$i] ?? '', 'alt'=>$_POST['section_alt'][$i] ?? '', 'link'=>$_POST['section_link'][$i] ?? '', 'image_width'=>$_POST['section_image_width'][$i] ?? 900, 'image_height'=>$_POST['section_image_height'][$i] ?? 380], array_keys($_POST['section_heading'] ?? [])));
             }
         }
-        admin_render('page-form', ['title' => $id ? 'Edit page' : 'New page', 'page' => $page, 'sections' => json_decode((string)$page['content_json'], true) ?: [], 'error' => $error ?? '', 'active' => 'pages']);
+        $contentEntries = json_decode((string)$page['content_json'], true) ?: [];
+        $sections = array_values(array_filter($contentEntries, fn($item) => !in_array(($item['type'] ?? ''), ['image_settings','home_intro','partner_logo','partner_logos_managed'], true)));
+        $imageSettings = array_values(array_filter($contentEntries, fn($item) => ($item['type'] ?? '') === 'image_settings'))[0] ?? [];
+        $homeIntro = array_values(array_filter($contentEntries, fn($item) => ($item['type'] ?? '') === 'home_intro'))[0] ?? [
+            'image'=>site_setting('home_intro_image','assets/images/farmer-community-group.jpg'),
+            'alt'=>site_setting('home_intro_alt','Farmers and community members meeting beneath the trees'),
+            'image_width'=>700,'image_height'=>450,
+        ];
+        $partnerLogos = array_values(array_filter($contentEntries, fn($item) => ($item['type'] ?? '') === 'partner_logo'));
+        $partnerLogosManaged = (bool)array_filter($contentEntries, fn($item) => ($item['type'] ?? '') === 'partner_logos_managed');
+        if (!$partnerLogos && !$partnerLogosManaged) foreach ([['GOAL','home_partner_goal','assets/images/partner-goal.jpg'],['PELUM Uganda','home_partner_pelum','assets/images/partner-pelum.jpg'],['Uganda Tourism Board','home_partner_utb','assets/images/partner-utb.png']] as [$partnerName,$settingKey,$defaultImage]) {
+            $partnerLogos[] = ['name'=>$partnerName,'image'=>site_setting($settingKey,$defaultImage),'alt'=>$partnerName . ' logo','image_width'=>(int)site_setting($settingKey . '_width','240'),'image_height'=>(int)site_setting($settingKey . '_height','100')];
+        }
+        admin_render('page-form', ['title' => $id ? 'Edit page' : 'New page', 'page' => $page, 'sections' => $sections, 'imageSettings'=>$imageSettings,'homeIntro'=>$homeIntro,'partnerLogos'=>$partnerLogos,'error' => $error ?? '', 'active' => 'pages']);
         exit;
     }
 
@@ -144,107 +207,6 @@ try {
         flash('Page deleted.'); redirect('/admin/pages');
     }
 
-    if ($path === 'admin/homepage-images') {
-        require_admin();
-        $home = db()->query("SELECT * FROM pages WHERE slug='home' LIMIT 1")->fetch();
-        $programs = db()->query("SELECT * FROM pages WHERE slug='programs' LIMIT 1")->fetch();
-        $featured = db()->query("SELECT * FROM pages WHERE slug='projects/ecoprosperity' LIMIT 1")->fetch();
-        $stories = db()->query("SELECT id,title,slug,hero_image,hero_alt FROM pages WHERE is_published=1 AND page_type='project' AND slug<>'projects/ecoprosperity' ORDER BY nav_order ASC LIMIT 3")->fetchAll();
-
-        if (!$home || !$programs || !$featured) {
-            throw new RuntimeException('Homepage content is incomplete. Check the Home, Our Programmes, and EcoProsperity pages.');
-        }
-
-        if ($method === 'POST') {
-            verify_csrf();
-            $pdo = db();
-            $pdo->beginTransaction();
-            try {
-                $storeSetting = $pdo->prepare('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)');
-                $uploadIndexed = static function (array $files, int|string $key): array {
-                    return [
-                        'name' => $files['name'][$key] ?? '',
-                        'type' => $files['type'][$key] ?? '',
-                        'tmp_name' => $files['tmp_name'][$key] ?? '',
-                        'error' => $files['error'][$key] ?? UPLOAD_ERR_NO_FILE,
-                        'size' => $files['size'][$key] ?? 0,
-                    ];
-                };
-
-                $heroImage = safe_image_path((string)($_POST['home_hero_path'] ?? $home['hero_image']));
-                $newHero = upload_image($_FILES['home_hero_upload'] ?? []);
-                if ($newHero !== '') $heroImage = $newHero;
-                $heroAlt = trim((string)($_POST['home_hero_alt'] ?? $home['hero_alt']));
-                $pdo->prepare('UPDATE pages SET hero_image=?,hero_alt=?,updated_at=NOW() WHERE id=?')->execute([$heroImage,$heroAlt,$home['id']]);
-
-                $introImage = safe_image_path((string)($_POST['home_intro_path'] ?? site_setting('home_intro_image', 'assets/images/farmer-community-group.jpg')));
-                $newIntro = upload_image($_FILES['home_intro_upload'] ?? []);
-                if ($newIntro !== '') $introImage = $newIntro;
-                $storeSetting->execute(['home_intro_image', $introImage]);
-                $storeSetting->execute(['home_intro_alt', trim((string)($_POST['home_intro_alt'] ?? site_setting('home_intro_alt', 'Farmers and community members meeting beneath the trees')))]);
-
-                $programSections = page_sections($programs);
-                foreach ($programSections as $index => &$section) {
-                    $section['image'] = safe_image_path((string)($_POST['program_image_path'][$index] ?? ($section['image'] ?? '')));
-                    $newImage = upload_image($uploadIndexed($_FILES['program_image_upload'] ?? [], $index));
-                    if ($newImage !== '') $section['image'] = $newImage;
-                    $section['alt'] = trim((string)($_POST['program_image_alt'][$index] ?? ($section['alt'] ?? '')));
-                }
-                unset($section);
-                $pdo->prepare('UPDATE pages SET content_json=?,updated_at=NOW() WHERE id=?')->execute([json_encode($programSections, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),$programs['id']]);
-
-                $featuredImage = safe_image_path((string)($_POST['featured_image_path'] ?? $featured['hero_image']));
-                $newFeatured = upload_image($_FILES['featured_image_upload'] ?? []);
-                if ($newFeatured !== '') $featuredImage = $newFeatured;
-                $featuredAlt = trim((string)($_POST['featured_image_alt'] ?? $featured['hero_alt']));
-                $pdo->prepare('UPDATE pages SET hero_image=?,hero_alt=?,updated_at=NOW() WHERE id=?')->execute([$featuredImage,$featuredAlt,$featured['id']]);
-
-                foreach ($stories as $story) {
-                    $id = (int)$story['id'];
-                    $image = safe_image_path((string)($_POST['story_image_path'][$id] ?? $story['hero_image']));
-                    $newImage = upload_image($uploadIndexed($_FILES['story_image_upload'] ?? [], $id));
-                    if ($newImage !== '') $image = $newImage;
-                    $alt = trim((string)($_POST['story_image_alt'][$id] ?? $story['hero_alt']));
-                    $pdo->prepare('UPDATE pages SET hero_image=?,hero_alt=?,updated_at=NOW() WHERE id=?')->execute([$image,$alt,$id]);
-                }
-
-                $partnerFiles = [
-                    'home_partner_goal' => 'partner_goal_upload',
-                    'home_partner_pelum' => 'partner_pelum_upload',
-                    'home_partner_utb' => 'partner_utb_upload',
-                ];
-                $partnerDefaults = [
-                    'home_partner_goal' => 'assets/images/partner-goal.jpg',
-                    'home_partner_pelum' => 'assets/images/partner-pelum.jpg',
-                    'home_partner_utb' => 'assets/images/partner-utb.png',
-                ];
-                foreach ($partnerFiles as $settingKey => $fileKey) {
-                    $image = safe_image_path((string)($_POST[$settingKey . '_path'] ?? site_setting($settingKey, $partnerDefaults[$settingKey])));
-                    $newImage = upload_image($_FILES[$fileKey] ?? []);
-                    if ($newImage !== '') $image = $newImage;
-                    $storeSetting->execute([$settingKey, $image]);
-                }
-
-                $pdo->commit();
-                flash('Homepage images saved.');
-                redirect('/admin/homepage-images');
-            } catch (Throwable $exception) {
-                if ($pdo->inTransaction()) $pdo->rollBack();
-                error_log('ATA homepage image save error: ' . $exception->getMessage());
-                $message = $exception instanceof RuntimeException && !($exception instanceof PDOException)
-                    ? $exception->getMessage()
-                    : 'We could not save the homepage images. Please try again.';
-                flash($message, 'error');
-                redirect('/admin/homepage-images');
-            }
-        }
-
-        $settings = [];
-        foreach (db()->query('SELECT setting_key,setting_value FROM settings') as $row) $settings[$row['setting_key']] = $row['setting_value'];
-        admin_render('homepage-images', ['title'=>'Homepage images','active'=>'homepage-images','home'=>$home,'programs'=>$programs,'programSections'=>page_sections($programs),'featured'=>$featured,'stories'=>$stories,'settings'=>$settings]);
-        exit;
-    }
-
     if ($path === 'admin/settings') {
         require_admin();
         if ($method === 'POST') {
@@ -252,6 +214,8 @@ try {
             $fields = ['site_name','email','phone','whatsapp','address','footer_text','logo_path'];
             $settings = [];
             foreach ($fields as $field) $settings[$field] = trim((string)($_POST[$field] ?? ''));
+            $settings['logo_width'] = (string)max(40, min(800, (int)($_POST['logo_width'] ?? 220)));
+            $settings['logo_height'] = (string)max(20, min(400, (int)($_POST['logo_height'] ?? 70)));
             $logo = upload_image($_FILES['logo_upload'] ?? []);
             if ($logo !== '') $settings['logo_path'] = $logo;
             $q = db()->prepare('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)');

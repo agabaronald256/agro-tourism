@@ -5,7 +5,7 @@ This is a custom PHP/MySQL site with its own page-management admin area. It is n
 ## Included
 
 - A responsive public website with home, about, programmes, five programme details, projects, six project profiles, resources and contact pages.
-- A custom admin area for editing page titles, URL slugs, menu labels/order, banner copy and images, repeatable content sections, publication status, homepage photos and partner logos, organisation logo, contact information and footer copy.
+- A custom admin area for editing page titles, URL slugs, menu labels/order, banner copy, repeatable content sections and image display sizes, publication status, homepage partner logos, organisation logo, contact information and footer copy.
 - ATA logo and selected public-site imagery stored locally in `public/assets/images/`.
 - Password-hashed admin credentials, CSRF-protected write forms, prepared database queries, image type/size checks, and upload script restrictions.
 - A one-time setup page that creates the initial pages and first administrator.
@@ -42,7 +42,7 @@ For traditional hosting, the site stores database credentials in `app/config.loc
 
 ## Manage pages
 
-In the admin area, open **Homepage images** to replace the homepage hero, introduction, programme, featured partnership, project story and partner logo images. Existing previews and image descriptions are shown beside each upload control. Open **Pages** to create or edit page copy, banners and repeatable content sections, and to turn pages on or off in the main navigation. The home page’s four audience pathways are editable in the Home page content sections. **Site settings** controls the organisation logo, public contact details and footer copy.
+In the admin area, open **Pages** to create or edit page copy, banners and repeatable content sections. Image upload, description and display-size controls are kept with their page content. The **Home** page editor manages the introduction photo and a repeatable partner-logo list where you can add, remove, replace and resize logos. Home audience pathways and the programme images shown on the homepage are editable in their page sections. **Site settings** controls the organisation logo and its display size, public contact details and footer copy.
 
 ## Contabo subdomain handoff
 

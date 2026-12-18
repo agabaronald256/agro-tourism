@@ -130,9 +130,17 @@ function page_sections(array $page): array
     return is_array($sections) ? $sections : [];
 }
 
+function page_image_settings(array $page): array
+{
+    foreach (page_sections($page) as $section) {
+        if (($section['type'] ?? '') === 'image_settings') return $section;
+    }
+    return [];
+}
+
 function render_public(array $page, array $allPages): void
 {
-    $sections = page_sections($page);
+    $sections = array_values(array_filter(page_sections($page), fn($section) => !in_array(($section['type'] ?? ''), ['image_settings','home_intro','partner_logo','partner_logos_managed'], true)));
     $title = (string)$page['title'];
     require ATA_ROOT . '/views/public/layout.php';
 }
@@ -144,6 +152,8 @@ function render_sections(array $sections): void
         $body = trim((string)($section['body'] ?? ''));
         $image = safe_image_path((string)($section['image'] ?? ''));
         $alt = trim((string)($section['alt'] ?? ''));
+        $imageWidth = max(40, min(2400, (int)($section['image_width'] ?? 900)));
+        $imageHeight = max(20, min(1600, (int)($section['image_height'] ?? 380)));
         echo '<section class="content-slice"><div class="slice-copy">';
         if ($heading !== '') echo '<h2>' . e($heading) . '</h2>';
         foreach (preg_split('/\R\s*\R/', $body) as $paragraph) {
@@ -151,7 +161,7 @@ function render_sections(array $sections): void
             if ($paragraph !== '') echo '<p>' . nl2br(e($paragraph)) . '</p>';
         }
         echo '</div>';
-        if ($image !== '') echo '<figure class="slice-image"><img src="/' . e($image) . '" alt="' . e($alt) . '" loading="lazy"></figure>';
+        if ($image !== '') echo '<figure class="slice-image"><img src="/' . e($image) . '" alt="' . e($alt) . '" style="--image-max-width:' . $imageWidth . 'px;--image-max-height:' . $imageHeight . 'px" loading="lazy"></figure>';
         echo '</section>';
     }
 }
